@@ -15,9 +15,11 @@ export default function ArticlesPage({
       <PageBackdrop />
       <SiteHeader />
 
-      <section className="articles-hero shell">
+      <section className="articles-hero directory-hero shell">
         <div>
-          <h1>Article Archive</h1>
+          <h1>
+            Article <span className="directory-hero-title-line">Archive</span>
+          </h1>
           <p>{posts.length} Entries In The Archive</p>
         </div>
         <div className="articles-hero-number">{String(posts.length).padStart(2, '0')}</div>

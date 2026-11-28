@@ -384,11 +384,6 @@
   }
 }
 
-.home-page .nav-links {
-  margin-left: clamp(32px, 5vw, 72px);
-  margin-right: auto;
-}
-
 .home-nav-underline {
   position: absolute;
   inset: 0 auto auto 0;

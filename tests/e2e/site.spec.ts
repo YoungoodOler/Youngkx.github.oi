@@ -413,7 +413,9 @@ test('主题切换保留粒子幕并快速应用新主题', async ({ page }) => 
   ).toHaveCount(0);
 });
 
-test('站内导航直接打开目标页面', async ({ page }) => {
+test('站内导航直接打开目标页面', async ({ page }, testInfo) => {
+  const desktop = testInfo.project.name.startsWith('desktop');
+  if (desktop) await page.setViewportSize({ width: 901, height: 900 });
   await useStoredTheme(page);
   await openPage(page, '/');
 
@@ -422,6 +424,17 @@ test('站内导航直接打开目标页面', async ({ page }) => {
   const menu = page.getByRole('button', { name: '切换菜单', exact: true });
   const articleArchive = resourceNav.getByRole('link', { name: 'Article Archive', exact: true });
   const topicArchive = resourceNav.getByRole('link', { name: 'Topic Archive', exact: true });
+  const getDesktopHeaderPositions = () =>
+    page.locator('.nav').evaluate(async (header) => {
+      await document.fonts.ready;
+      return Array.from(
+        header.querySelectorAll('.brand, .nav-links a:first-child, .resource-nav a'),
+        (link) => {
+          const { x, y } = link.getBoundingClientRect();
+          return { x, y };
+        },
+      );
+    });
   const expectResourceNav = async () => {
     if (await menu.isVisible()) {
       await expect(menu).toHaveAttribute('aria-expanded', 'false');
@@ -441,6 +454,10 @@ test('站内导航直接打开目标页面', async ({ page }) => {
   };
 
   await expectResourceNav();
+  const homePositions = desktop ? await getDesktopHeaderPositions() : null;
+  const homeNavEnd = desktop
+    ? await mainNav.getByRole('link', { name: 'Topics', exact: true }).boundingBox()
+    : null;
   await articleArchive.click();
   await expect(page).toHaveURL(/\/articles\/$/);
   await expect(page).toHaveTitle('Article Archive | Youngkx');
@@ -449,6 +466,13 @@ test('站内导航直接打开目标页面', async ({ page }) => {
   await expect(mainNav.getByRole('link')).toHaveText(['Home']);
   await expect(mainNav.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   await expect(articleArchive).toHaveAttribute('aria-current', 'page');
+  if (homePositions) {
+    await expect.poll(getDesktopHeaderPositions).toEqual(homePositions);
+    const toggle = await page.getByRole('button', { name: '切换主题' }).boundingBox();
+    const archive = await articleArchive.boundingBox();
+    expect(toggle!.x).toBeGreaterThan(homeNavEnd!.x + homeNavEnd!.width);
+    expect(toggle!.x + toggle!.width).toBeLessThan(archive!.x);
+  }
 
   await topicArchive.click();
   await expect(page.locator('.site-transition')).toHaveCount(0);
@@ -460,6 +484,7 @@ test('站内导航直接打开目标页面', async ({ page }) => {
   await expect(mainNav.getByRole('link')).toHaveText(['Home']);
   await expect(topicArchive).toHaveAttribute('aria-current', 'page');
   await expect(articleArchive).not.toHaveAttribute('aria-current', 'page');
+  if (homePositions) await expect.poll(getDesktopHeaderPositions).toEqual(homePositions);
   await expect(page.locator('.global-particle-scene, .home-ascii-background')).toHaveCount(0);
 });
 

@@ -19,13 +19,15 @@ export default function CategoriesPage({
       <PageBackdrop />
       <SiteHeader />
 
-      <section className="categories-hero shell">
+      <section className="categories-hero directory-hero shell">
         <m.div
           initial={{ opacity: 0, y: 72, filter: 'blur(18px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           transition={{ duration: 0.92, ease: [0.22, 1, 0.36, 1] }}
         >
-          <h1>Topic Archive</h1>
+          <h1>
+            Topic <span className="directory-hero-title-line">Archive</span>
+          </h1>
           <p>
             {categories.length} Topics · {articleCount} Articles
           </p>

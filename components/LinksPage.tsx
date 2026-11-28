@@ -7,7 +7,7 @@ import {
   createDefaultFriendLinksPayload,
   friendLinksPath,
   friendLinksRevision,
-  friendLinksTitle,
+  friendLinksTitleParts,
   organizeFriendLinks,
   validateUsefulLinksPayload,
   type UsefulLinksPayload,
@@ -55,9 +55,12 @@ export default function LinksPage() {
       <PageBackdrop />
       <SiteHeader />
 
-      <section className="categories-hero shell">
+      <section className="categories-hero directory-hero shell">
         <div className="resource-hero-enter">
-          <h1 className="resource-hero-title">{friendLinksTitle}</h1>
+          <h1 className="resource-hero-title">
+            {friendLinksTitleParts[0]}{' '}
+            <span className="directory-hero-title-line">{friendLinksTitleParts[1]}</span>
+          </h1>
         </div>
       </section>
 
