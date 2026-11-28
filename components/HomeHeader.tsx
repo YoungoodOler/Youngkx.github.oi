@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import ResourceNav from './ResourceNav';
+import HeaderNavigation from './HeaderNavigation';
 import SiteBrand from './SiteBrand';
 
 const homeSections = [
@@ -13,10 +13,8 @@ const homeSections = [
 type HomeSectionId = (typeof homeSections)[number]['id'];
 
 export default function HomeHeader() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<HomeSectionId>('top');
-  const menuRef = useRef<HTMLElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const sections = homeSections.map(({ id }) => ({ id, element: document.getElementById(id) }));
@@ -56,7 +54,7 @@ export default function HomeHeader() {
   }, []);
 
   useEffect(() => {
-    const menu = menuRef.current;
+    const menu = navRef.current;
     const label = menu?.querySelector<HTMLElement>('[aria-current="location"] > span');
     const link = label?.parentElement;
     if (!menu || !label || !link) return;
@@ -76,63 +74,18 @@ export default function HomeHeader() {
     return () => observer.disconnect();
   }, [activeSection]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-
-    const closeFromOutside = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (menuRef.current?.contains(target) || menuButtonRef.current?.contains(target)) return;
-      setMenuOpen(false);
-    };
-    const closeFromKeyboard = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('pointerdown', closeFromOutside, { passive: true });
-    document.addEventListener('keydown', closeFromKeyboard);
-    return () => {
-      document.removeEventListener('pointerdown', closeFromOutside);
-      document.removeEventListener('keydown', closeFromKeyboard);
-    };
-  }, [menuOpen]);
-
   return (
     <header className="nav shell">
       <SiteBrand href="#top" theme="dark" />
-      <nav
-        ref={menuRef}
-        id="home-mobile-menu"
-        className={menuOpen ? 'nav-links open' : 'nav-links'}
-        aria-label="主导航"
-      >
+      <nav ref={navRef} className="nav-links" aria-label="主导航">
         {homeSections.map(({ id, label }) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            aria-current={activeSection === id ? 'location' : undefined}
-            onClick={() => setMenuOpen(false)}
-          >
+          <a key={id} href={`#${id}`} aria-current={activeSection === id ? 'location' : undefined}>
             <span>{label}</span>
           </a>
         ))}
         <span className="home-nav-underline" aria-hidden="true" />
       </nav>
-      <ResourceNav />
-      <button
-        ref={menuButtonRef}
-        className={menuOpen ? 'menu open' : 'menu'}
-        onClick={() => setMenuOpen((current) => !current)}
-        aria-label="切换菜单"
-        aria-expanded={menuOpen}
-        aria-controls="home-mobile-menu"
-      >
-        <span />
-        <span />
-      </button>
+      <HeaderNavigation />
     </header>
   );
 }

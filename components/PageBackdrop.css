@@ -145,12 +145,12 @@ html[data-theme='light'] .page-backdrop {
 }
 
 /* Linear-style glowing horizon on the hero's bottom rule. */
-:is(.articles-hero, .categories-hero) {
+.page-backdrop ~ :is(.articles-hero, .categories-hero) {
   position: relative;
   border-bottom-color: transparent;
 }
 
-:is(.articles-hero, .categories-hero)::after {
+.page-backdrop ~ :is(.articles-hero, .categories-hero)::after {
   content: '';
   position: absolute;
   inset: auto 0 -1px;

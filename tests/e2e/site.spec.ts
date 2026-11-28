@@ -376,10 +376,37 @@ test('主题切换保留粒子幕并快速应用新主题', async ({ page }) => 
   await useStoredTheme(page);
   await openPage(page, '/articles/');
 
-  await page.locator('footer').getByRole('button', { name: '切换主题' }).click();
+  const header = page.locator('.inner-header');
+  const themeToggle = header.getByRole('button', { name: '切换主题' });
+  const menu = header.getByRole('button', { name: '切换菜单' });
+  const mobile = await menu.isVisible();
+  await expect(themeToggle).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('footer .theme-toggle')).toHaveCount(0);
+  if (mobile) {
+    await expect(header).toHaveCSS('background-color', 'rgb(8, 9, 13)');
+    await expect(page.locator('.status-bar-background')).toHaveCSS(
+      'background-color',
+      'rgb(8, 9, 13)',
+    );
+  }
+  await themeToggle.click();
   await expect(page.locator('.site-transition--theme')).toBeVisible();
   await expect.poll(() => page.locator('html').getAttribute('data-theme')).toBe('light');
   await expect(page.locator('.site-transition')).toHaveCount(0, { timeout: 1_300 });
+  const lightBackground = 'rgb(243, 241, 235)';
+  await expect(page.locator('body')).toHaveCSS('background-color', lightBackground);
+  if (mobile) {
+    await expect(header).toHaveCSS('background-color', lightBackground);
+    await expect(page.locator('.status-bar-background')).toHaveCSS(
+      'background-color',
+      lightBackground,
+    );
+    await menu.click();
+    await expect(header.locator('.header-nav-panel')).toHaveCSS(
+      'background-color',
+      lightBackground,
+    );
+  }
   await expect(page.getByRole('heading', { level: 1, name: 'Article Archive' })).toBeVisible();
   await expect(
     page.locator('.global-particle-scene, .home-ascii-background, .dot-grid'),
@@ -392,9 +419,16 @@ test('站内导航直接打开目标页面', async ({ page }) => {
 
   const mainNav = page.getByRole('navigation', { name: '主导航' });
   const resourceNav = page.getByRole('navigation', { name: '资源导航' });
+  const menu = page.getByRole('button', { name: '切换菜单', exact: true });
   const articleArchive = resourceNav.getByRole('link', { name: 'Article Archive', exact: true });
   const topicArchive = resourceNav.getByRole('link', { name: 'Topic Archive', exact: true });
   const expectResourceNav = async () => {
+    if (await menu.isVisible()) {
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(resourceNav).toBeHidden();
+      await expect(mainNav).toBeVisible({ visible: new URL(page.url()).pathname === '/' });
+      await menu.click();
+    }
     await expect(resourceNav.getByRole('link')).toHaveText([
       'Article Archive',
       'Topic Archive',
@@ -411,9 +445,9 @@ test('站内导航直接打开目标页面', async ({ page }) => {
   await expect(page).toHaveURL(/\/articles\/$/);
   await expect(page).toHaveTitle('Article Archive | Youngkx');
   await expect(page.getByRole('heading', { level: 1, name: 'Article Archive' })).toBeVisible();
+  await expectResourceNav();
   await expect(mainNav.getByRole('link')).toHaveText(['Home']);
   await expect(mainNav.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
-  await expectResourceNav();
   await expect(articleArchive).toHaveAttribute('aria-current', 'page');
 
   await topicArchive.click();
@@ -552,8 +586,6 @@ test('首页滚动时横线跟随当前版块', async ({ page }) => {
   await useStoredTheme(page);
   await openPage(page, '/');
 
-  const menu = page.getByRole('button', { name: '切换菜单', exact: true });
-  if (await menu.isVisible()) await menu.click();
   const nav = page.getByRole('navigation', { name: '主导航' });
   const underline = nav.locator('.home-nav-underline');
   await expect(underline).toBeVisible();
@@ -596,22 +628,25 @@ test('Cards 导航越过首屏且手机菜单保持可用', async ({ page }, tes
 
   const mobile = testInfo.project.name.startsWith('mobile');
   const menu = page.getByRole('button', { name: '切换菜单' });
-  if (mobile) {
-    await menu.click();
-    await expect(menu).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('.nav-links')).toHaveClass(/open/);
-  }
-
-  const interactiveCardsLink = page.getByRole('link', {
+  const mainNav = page.getByRole('navigation', { name: '主导航' });
+  const interactiveCardsLink = mainNav.getByRole('link', {
     name: 'Cards',
     exact: true,
   });
   await expect(interactiveCardsLink).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Articles', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Topics', exact: true })).toBeVisible();
+  await expect(mainNav.getByRole('link')).toHaveText(['Home', 'Cards', 'Articles', 'Topics']);
 
   if (mobile) {
-    const menuBox = await page.locator('.nav-links').boundingBox();
+    const links = await mainNav.getByRole('link').all();
+    const linkBoxes = await Promise.all(links.map((link) => link.boundingBox()));
+    expect(new Set(linkBoxes.map((box) => box?.y)).size).toBe(1);
+    for (const link of links) await expect(link).toBeInViewport({ ratio: 1 });
+    const resources = page.getByRole('navigation', { name: '资源导航' });
+    await expect(resources).toBeHidden();
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(resources).toBeVisible();
+    const menuBox = await page.locator('.header-nav-panel').boundingBox();
     const viewport = page.viewportSize();
     expect(menuBox).not.toBeNull();
     expect(viewport).not.toBeNull();
@@ -629,7 +664,7 @@ test('Cards 导航越过首屏且手机菜单保持可用', async ({ page }, tes
   await expect(page).toHaveURL(/#interactive-cards$/);
   if (mobile) {
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('.nav-links')).not.toHaveClass(/open/);
+    await expect(page.getByRole('navigation', { name: '资源导航' })).toBeHidden();
   }
   await expect
     .poll(() =>

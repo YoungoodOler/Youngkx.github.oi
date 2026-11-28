@@ -1,5 +1,4 @@
 .links-page .categories-hero {
-  min-height: auto;
   padding-top: clamp(140px, 17vw, 190px);
   padding-bottom: clamp(32px, 6vw, 80px);
 }

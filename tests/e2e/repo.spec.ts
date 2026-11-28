@@ -528,12 +528,19 @@ test('本地 R2 完整操作：自建文件夹、上传、改名说明、下载�
   }
 });
 
-test('首页右侧友链和 Repo 入口可直接跳转', async ({ page }, testInfo) => {
+test('首页右侧友链和 Repo 入口可直接跳转', async ({ page }) => {
   await page.goto('/');
   const resources = page.getByRole('navigation', { name: '资源导航' });
-  await expect(resources.getByRole('link')).toHaveText(['Links', 'Repo']);
+  const menu = page.getByRole('button', { name: '切换菜单', exact: true });
+  if (await menu.isVisible()) await menu.click();
+  await expect(resources.getByRole('link')).toHaveText([
+    'Article Archive',
+    'Topic Archive',
+    'Links',
+    'Repo',
+  ]);
   await expect(resources).toBeVisible();
-  if (!testInfo.project.name.startsWith('mobile')) {
+  if (!(await menu.isVisible())) {
     const first = await page.locator('.nav-links').boundingBox();
     const second = await resources.boundingBox();
     expect(second!.x - (first!.x + first!.width)).toBeGreaterThan(20);
@@ -541,6 +548,7 @@ test('首页右侧友链和 Repo 入口可直接跳转', async ({ page }, testIn
   await resources.getByRole('link', { name: 'Links', exact: true }).click();
   await expect(page).toHaveURL(/\/links\/$/);
   await page.goto('/');
+  if (await menu.isVisible()) await menu.click();
   await page
     .getByRole('navigation', { name: '资源导航' })
     .getByRole('link', { name: 'Repo', exact: true })
@@ -548,11 +556,30 @@ test('首页右侧友链和 Repo 入口可直接跳转', async ({ page }, testIn
   await expect(page).toHaveURL(/\/repo\/$/);
 });
 
-test('友链、Repo 及管理页顶栏都有相互跳转入口', async ({ page }, testInfo) => {
+test('友链、Repo 及管理页顶栏都有相互跳转入口', async ({ page }) => {
   for (const pathname of ['/links/', '/repo/', '/links/manage/', '/repo/manage/']) {
     await page.goto(pathname);
     const nav = page.getByRole('navigation', { name: '资源导航' });
-    await expect(nav.getByRole('link')).toHaveText(['Links', 'Repo']);
+    const menu = page.getByRole('button', { name: '切换菜单', exact: true });
+    const mobile = await menu.isVisible();
+    const home = page.getByRole('navigation', { name: '主导航' }).getByRole('link', {
+      name: 'Home',
+      exact: true,
+    });
+    const toggle = page.locator('.inner-header').getByRole('button', { name: '切换主题' });
+    await expect(toggle).toBeVisible();
+    await expect(page.locator('footer .theme-toggle')).toHaveCount(0);
+    if (mobile) {
+      await expect(nav).toBeHidden();
+      await expect(home).toBeHidden();
+      await menu.click();
+    }
+    await expect(nav.getByRole('link')).toHaveText([
+      'Article Archive',
+      'Topic Archive',
+      'Links',
+      'Repo',
+    ]);
     await expect(nav).toBeVisible();
     await expect(
       nav.getByRole('link', {
@@ -563,20 +590,18 @@ test('友链、Repo 及管理页顶栏都有相互跳转入口', async ({ page }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     ).toBeLessThan(2);
-    if (testInfo.project.name.startsWith('mobile')) {
-      const menu = page.getByRole('button', { name: '切换菜单', exact: true });
-      await menu.click();
-      await expect(
-        page
-          .getByRole('navigation', { name: '主导航' })
-          .getByRole('link', { name: 'Home', exact: true }),
-      ).toBeVisible();
+    if (mobile) {
+      await expect(home).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(menu).toBeFocused();
+      await expect(nav).toBeHidden();
+      await menu.click();
     }
     const destination = pathname.startsWith('/links/') ? 'Repo' : 'Links';
     await nav.getByRole('link', { name: destination, exact: true }).click();
     await expect(page).toHaveURL(destination === 'Repo' ? /\/repo\/$/ : /\/links\/$/);
+    if (mobile) await expect(menu).toHaveAttribute('aria-expanded', 'false');
   }
 });
 

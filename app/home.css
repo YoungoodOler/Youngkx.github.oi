@@ -413,9 +413,21 @@
     inline-size: 100%;
     padding-inline-end: 16px;
   }
+}
 
+@media (max-width: 900px), (max-height: 560px) and (hover: none) and (pointer: coarse) {
   .home-page .nav-links {
+    flex: 1;
+    justify-content: center;
+    gap: clamp(2px, 1.5vw, 14px);
     margin: 0;
+    font-size: clamp(10px, 2.8vw, 12px);
+    letter-spacing: 0.02em;
+  }
+
+  .home-page .nav-links a {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
