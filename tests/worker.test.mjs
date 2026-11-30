@@ -151,15 +151,17 @@ describe('Cloudflare Worker', () => {
     expect(env.LINKS.put).not.toHaveBeenCalled();
   });
 
-  it('dispatches the saved revision to GitHub after writing it to KV', async () => {
+  it.each([
+    [204, 'queued'],
+    [302, 'unconfirmed'],
+    [401, 'unconfirmed'],
+  ])('reports dispatch HTTP %i as %s after writing to KV', async (status, publishStatus) => {
     const env = createEnv({ publishToken: 'workflow-test-token' });
-    const context = { waitUntil: vi.fn() };
-    const originalFetch = globalThis.fetch;
-    const dispatch = vi.fn(async () => {
+    const dispatch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
       expect(env.LINKS.put).toHaveBeenCalledOnce();
-      return new Response(null, { status: 204 });
+      return new Response(null, { status });
     });
-    globalThis.fetch = dispatch;
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const response = await worker.fetch(
         new Request('https://www.youngkx.cn/api/links', {
@@ -171,22 +173,22 @@ describe('Cloudflare Worker', () => {
           body: JSON.stringify(validDirectory),
         }),
         env,
-        context,
       );
       const saved = await response.json();
 
       expect(response.status).toBe(200);
-      expect(context.waitUntil).toHaveBeenCalledOnce();
-      await context.waitUntil.mock.calls[0][0];
+      expect(response.headers.get('X-Friend-Links-Publish')).toBe(publishStatus);
       expect(dispatch).toHaveBeenCalledWith(
         expect.stringContaining('/workflows/publish-friend-links.yml/dispatches'),
         expect.objectContaining({
           method: 'POST',
+          redirect: 'manual',
           body: JSON.stringify({ ref: 'main', inputs: { updated_at: saved.updatedAt } }),
         }),
       );
     } finally {
-      globalThis.fetch = originalFetch;
+      dispatch.mockRestore();
+      errorLog.mockRestore();
     }
   });
 

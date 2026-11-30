@@ -308,6 +308,7 @@ test('友链管理页能直接新增友链并保存发布', async ({ page }, tes
   test.skip(testInfo.project.name.startsWith('mobile'), '桌面视口验证完整编辑流程');
   await useStoredTheme(page);
   let savedPayload = { version: 1, updatedAt: null as string | null, groups: [] };
+  let publishStatus = 'queued';
   await page.route('**/api/admin', (route) => route.fulfill({ json: { authorized: true } }));
   await page.route('**/api/links', async (route) => {
     if (route.request().method() === 'PUT') {
@@ -318,7 +319,10 @@ test('友链管理页能直接新增友链并保存发布', async ({ page }, tes
         ).toISOString(),
       };
     }
-    await route.fulfill({ json: savedPayload });
+    await route.fulfill({
+      json: savedPayload,
+      headers: { 'X-Friend-Links-Publish': publishStatus },
+    });
   });
   await openPage(page, '/links/manage/');
 
@@ -369,7 +373,11 @@ test('友链管理页能直接新增友链并保存发布', async ({ page }, tes
     buffer: Buffer.from(JSON.stringify({ ...savedPayload, ownerNote: '从 JSON 上传的站长手记。' })),
   });
   expect((await uploaded).postDataJSON().ownerNote).toBe('从 JSON 上传的站长手记。');
-  await expect(page.getByText('源码将在后台同步并重新发布。')).toBeVisible();
+  await expect(page.getByText('GitHub 已接收发布请求。')).toBeVisible();
+
+  publishStatus = 'unconfirmed';
+  await page.getByRole('button', { name: '保存更改' }).click();
+  await expect(page.getByText('已保存更改。发布请求未确认')).toBeVisible();
 });
 
 test('主题切换保留粒子幕并快速应用新主题', async ({ page }) => {

@@ -41,23 +41,25 @@ async function dispatchLinksPublish(token: string, updatedAt: string) {
           'User-Agent': 'youngkx-friend-links',
           'X-GitHub-Api-Version': '2026-03-10',
         },
-        redirect: 'error',
+        redirect: 'manual',
         body: JSON.stringify({ ref: 'main', inputs: { updated_at: updatedAt } }),
         signal: AbortSignal.timeout(8_000),
       },
     );
-    await response.body?.cancel();
+    await response.body?.cancel().catch(() => {});
     if (!response.ok) {
       console.error(
         JSON.stringify({ message: 'friend links dispatch failed', status: response.status }),
       );
     }
+    return response.ok;
   } catch {
     console.error(JSON.stringify({ message: 'friend links dispatch request failed' }));
+    return false;
   }
 }
 
-async function handleLinksApi(request: Request, env: WorkerEnv, url: URL, ctx: ExecutionContext) {
+async function handleLinksApi(request: Request, env: WorkerEnv, url: URL) {
   if (url.pathname === '/api/links/admin') {
     if (request.method !== 'GET') return jsonResponse({ error: 'Method not allowed.' }, 405);
     return (await authorizeManagement(request, env)) ?? jsonResponse({ authorized: true });
@@ -87,14 +89,13 @@ async function handleLinksApi(request: Request, env: WorkerEnv, url: URL, ctx: E
       updatedAt,
     };
     await env.LINKS.put(linksKey, JSON.stringify(payload));
-    if (
-      env.LINKS_PUBLISH_TOKEN &&
-      env.LINKS_LOCAL_PREVIEW !== 'true' &&
-      url.hostname === 'www.youngkx.cn'
-    ) {
-      ctx.waitUntil(dispatchLinksPublish(env.LINKS_PUBLISH_TOKEN, updatedAt));
+    const response = jsonResponse(payload);
+    if (env.LINKS_LOCAL_PREVIEW !== 'true' && url.hostname === 'www.youngkx.cn') {
+      const dispatched =
+        env.LINKS_PUBLISH_TOKEN && (await dispatchLinksPublish(env.LINKS_PUBLISH_TOKEN, updatedAt));
+      response.headers.set('X-Friend-Links-Publish', dispatched ? 'queued' : 'unconfirmed');
     }
-    return jsonResponse(payload);
+    return response;
   } catch (error) {
     if (error instanceof Error && error.message === 'BODY_TOO_LARGE') {
       return jsonResponse({ error: 'The links document is too large.' }, 413);
@@ -157,7 +158,7 @@ const worker = {
 
     if (url.pathname === '/api/links' || url.pathname === '/api/links/admin') {
       try {
-        return await handleLinksApi(request, env, url, ctx);
+        return await handleLinksApi(request, env, url);
       } catch (error) {
         console.error(
           JSON.stringify({

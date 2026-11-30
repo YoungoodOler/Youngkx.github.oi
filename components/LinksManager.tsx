@@ -144,10 +144,16 @@ export default function LinksManager() {
       const saved = validateUsefulLinksPayload(value);
       if (!saved.ok) throw new Error(saved.error);
       setPayload(saved.data);
-      setNotice({
-        tone: 'success',
-        text: preview ? '已保存更改。' : '已保存更改。源码将在后台同步并重新发布。',
-      });
+      if (preview) {
+        setNotice({ tone: 'success', text: '已保存更改。' });
+      } else if (response.headers.get('X-Friend-Links-Publish') === 'queued') {
+        setNotice({ tone: 'success', text: '已保存更改。GitHub 已接收发布请求。' });
+      } else {
+        setNotice({
+          tone: 'error',
+          text: '已保存更改。发布请求未确认，可在 GitHub Actions 手动补发。',
+        });
+      }
     } catch (error) {
       setNotice({
         tone: 'error',
