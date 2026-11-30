@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T08:51:07.829Z",
+  "updatedAt": "2026-11-30T13:17:21.185Z",
   "ownerNote": "大家好呀！\n\n就把这里当作我的留言板了。\n\n有一天这里会充满留言的......QAQ\n\n如果你希望可以在这里挂上你自己的链接，请直接在留言板留言，我会给你加上。",
   "groups": [
     {
@@ -42,7 +42,15 @@
       "id": "friend-links",
       "title": "友链",
       "description": "",
-      "links": []
+      "links": [
+        {
+          "id": "2726084d-679c-4b27-8585-615ffb2853f6",
+          "title": "StudyingFather",
+          "href": "https://studyingfather.com/",
+          "description": "StudyingFather 's Blog",
+          "avatar": "https://cdn.luogu.com.cn/upload/usericon/22030.png"
+        }
+      ]
     }
   ]
 }
