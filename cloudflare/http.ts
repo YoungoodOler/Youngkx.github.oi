@@ -81,26 +81,24 @@ export async function readLimitedJson(
   }
 }
 
-export function sameOrigin(request: Request, env: WorkerEnv) {
+export function sameOrigin(request: Request) {
   const site = request.headers.get('sec-fetch-site');
   if (site === 'cross-site') return false;
   const origin = request.headers.get('origin');
   if (!origin) return site !== 'same-site';
-  if (origin === new URL(request.url).origin) return true;
-  if (env.LINKS_LOCAL_PREVIEW !== 'true') return false;
-  try {
-    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
-  } catch {
-    return false;
-  }
+  return origin === new URL(request.url).origin;
+}
+
+function isLoopback(request: Request) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname);
+}
+
+export function isLocalPreview(request: Request, env: WorkerEnv) {
+  return env.LINKS_LOCAL_PREVIEW === 'true' && isLoopback(request);
 }
 
 export function usesLocalTokenVerification(request: Request, env: WorkerEnv) {
-  const hostname = new URL(request.url).hostname;
-  return (
-    ['localhost', '127.0.0.1', '[::1]'].includes(hostname) &&
-    env.LINKS_LOCAL_AUTH_ORIGIN === 'https://www.youngkx.cn'
-  );
+  return isLoopback(request) && env.LINKS_LOCAL_AUTH_ORIGIN === 'https://www.youngkx.cn';
 }
 
 export async function authorizeManagementToken(
@@ -118,11 +116,11 @@ export async function authorizeManagementToken(
         const response = await fetch('https://www.youngkx.cn/api/links/admin', {
           method: 'GET',
           headers: { Authorization: `Bearer ${providedToken}` },
-          redirect: 'error',
+          redirect: 'manual',
           cache: 'no-store',
           signal: AbortSignal.timeout(5_000),
         });
-        await response.body?.cancel();
+        await response.body?.cancel().catch(() => {});
         if (response.status === 200) return null;
         if (response.status === 401) return jsonResponse({ error: 'Invalid manage token.' }, 401);
       } catch {

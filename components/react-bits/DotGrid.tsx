@@ -268,7 +268,8 @@ const DotGrid = ({
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduced = motion.matches;
     const view = { width: 0, height: 0, left: 0, top: 0, ratio: 1 };
     const grid = { count: 0, cols: 1, rows: 1, cell: 1, centerX: 0, centerY: 0, reach: 1 };
     let rest = new Float32Array(0);
@@ -336,7 +337,11 @@ const DotGrid = ({
 
     const step = (dt: number, now: number) => {
       const s = settingsRef.current;
-      const motion = reduced ? 0 : 1;
+      const presenceTarget = s.mouseInteraction && pointer.inside ? 1 : 0;
+      if (reduced) {
+        pointer.presence = presenceTarget;
+        return;
+      }
       const zeta = 1 - 0.85 * Math.min(1, Math.max(0, s.bounce));
       const omega = 4 / (zeta * Math.max(0.2, s.returnDuration));
       const stiffness = omega * omega;
@@ -344,9 +349,7 @@ const DotGrid = ({
       const radius = Math.max(1, s.proximity);
       const speed = Math.hypot(pointer.vx, pointer.vy);
       const drive =
-        s.mouseInteraction && pointer.inside
-          ? 6500 * Math.tanh(speed / 900) * s.strength * motion
-          : 0;
+        s.mouseInteraction && pointer.inside ? 6500 * Math.tanh(speed / 900) * s.strength : 0;
       const dirX = speed > 0.001 ? pointer.vx / speed : 0;
       const dirY = speed > 0.001 ? pointer.vy / speed : 0;
       const width = grid.cell * 1.4;
@@ -354,7 +357,7 @@ const DotGrid = ({
       const active = shocks.map((shock) => {
         const front = ((now - shock.start) / 1000) * travel;
         const power = smootherstep(1 - front / Math.max(1, s.shockRadius));
-        return { ...shock, front, amplitude: power * s.shockStrength * grid.cell * 0.24 * motion };
+        return { ...shock, front, amplitude: power * s.shockStrength * grid.cell * 0.24 };
       });
       const coupling = (Math.max(0, s.tension) * 900) ** 2 / (grid.cell * grid.cell);
       const viscosity = Math.sqrt(coupling) * 0.06;
@@ -480,7 +483,6 @@ const DotGrid = ({
       const decay = 1 - Math.exp(-dt / 0.08);
       pointer.vx -= pointer.vx * decay;
       pointer.vy -= pointer.vy * decay;
-      const presenceTarget = s.mouseInteraction && pointer.inside ? 1 : 0;
       pointer.presence += (presenceTarget - pointer.presence) * (1 - Math.exp(-dt / 0.2));
     };
 
@@ -544,6 +546,7 @@ const DotGrid = ({
     };
 
     const settled = (now: number) => {
+      if (reduced) return true;
       if (shocks.length) return false;
       if (introStart !== null) {
         if (introStart < 0 || (now - introStart) / 1000 < 1.6) return false;
@@ -560,7 +563,7 @@ const DotGrid = ({
 
     const frame = (now: number) => {
       raf = 0;
-      if (settingsRef.current.paused || !visible) return;
+      if (settingsRef.current.paused || !visible || document.hidden) return;
       if (introStart !== null && introStart < 0) introStart = now;
       const dt = Math.min(0.05, (now - last) / 1000 || 0);
       last = now;
@@ -570,7 +573,7 @@ const DotGrid = ({
     };
 
     const wake = () => {
-      if (raf || settingsRef.current.paused || !visible) return;
+      if (raf || settingsRef.current.paused || !visible || document.hidden) return;
       last = performance.now();
       raf = requestAnimationFrame(frame);
     };
@@ -587,7 +590,7 @@ const DotGrid = ({
       const [x, y] = locate(event);
       const inside = x >= 0 && y >= 0 && x <= view.width && y <= view.height;
       const time = event.timeStamp || performance.now();
-      if (inside && pointer.inside && pointer.time) {
+      if (!reduced && inside && pointer.inside && pointer.time) {
         const elapsed = Math.max(4, time - pointer.time) / 1000;
         const vx = (x - pointer.x) / elapsed;
         const vy = (y - pointer.y) / elapsed;
@@ -654,6 +657,22 @@ const DotGrid = ({
     };
     document.addEventListener('visibilitychange', onVisibility);
 
+    const updateMotion = () => {
+      reduced = motion.matches;
+      if (reduced) {
+        introStart = null;
+        shocks.length = 0;
+        pointer.vx = 0;
+        pointer.vy = 0;
+        offset.fill(0);
+        velocity.fill(0);
+        wave.fill(0);
+        energy.fill(0);
+      }
+      wake();
+    };
+    motion.addEventListener('change', updateMotion);
+
     resize();
     wake();
 
@@ -679,6 +698,7 @@ const DotGrid = ({
       window.removeEventListener('blur', onLeave);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       document.removeEventListener('visibilitychange', onVisibility);
+      motion.removeEventListener('change', updateMotion);
       gl.deleteBuffer(cornerBuffer);
       gl.deleteBuffer(instanceBuffer);
       gl.deleteVertexArray(vao);

@@ -163,7 +163,7 @@ async function handleRequest(
     (emailLookup && request.method === 'GET') ||
     (deletion && request.method === 'DELETE');
   if (!allowed) return jsonResponse({ error: '不支持的请求方式或地址。' }, 405);
-  if (request.method !== 'GET' && !sameOrigin(request, env)) {
+  if (request.method !== 'GET' && !sameOrigin(request)) {
     return jsonResponse({ error: '请在本站页面操作。' }, 403);
   }
   if (!env.ARTICLE_INTERACTIONS)
@@ -254,9 +254,10 @@ async function handleRequest(
       db.batch<Record<string, unknown>>([
         db
           .prepare(
-            'SELECT COUNT(*) AS likes, COALESCE(MAX(visitor_id = ?), 0) AS liked FROM article_likes WHERE article_path = ?',
+            `SELECT (SELECT COUNT(*) FROM article_likes WHERE article_path = ?1) AS likes,
+                    EXISTS (SELECT 1 FROM article_likes WHERE article_path = ?1 AND visitor_id = ?2) AS liked`,
           )
-          .bind(visitorId, path),
+          .bind(path, visitorId),
         db
           .prepare('SELECT COUNT(*) AS count FROM article_comments WHERE article_path = ?')
           .bind(path),

@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run --config config/vitest.config.mts",
     "test:watch": "vitest --config config/vitest.config.mts",
-    "preview:test": "wrangler dev --local --port 8787 --local-upstream www.youngkx.cn --var LINKS_LOCAL_PREVIEW:true --log-level error",
+    "preview:test": "wrangler dev --local --ip 127.0.0.1 --port 8787 --local-upstream 127.0.0.1:8787 --upstream-protocol http --var LINKS_LOCAL_PREVIEW:true --log-level error",
     "test:e2e": "playwright test --config config/playwright.config.ts",
     "perf:check": "node scripts/check-performance-budget.mjs",
     "worker:types": "wrangler types cloudflare/worker-configuration.d.ts",
@@ -33,7 +33,7 @@
     "katex": "0.18.10",
     "marked": "^18.0.7",
     "marked-katex-extension": "5.1.13",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "ogl": "1.0.11",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -58,8 +58,12 @@
     "postcss": "^8.5.26",
     "sharp": "0.35.5",
     "source-map-js": "^1.2.2",
+    "eslint": {
+      "cross-spawn": "^7.1.0"
+    },
     "miniflare": {
-      "undici": "7.30.1"
+      "undici": "7.30.1",
+      "ws": "8.23.0"
     }
   },
   "allowScripts": {

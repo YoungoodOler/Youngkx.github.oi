@@ -7,7 +7,7 @@ import {
   type RepositoryFile,
   type RepositorySettings,
 } from '../lib/file-repository';
-import { authorizeManagement } from './admin';
+import { authorizeManagement, hasAdminSession } from './admin';
 import { folderExists, handleFoldersApi, isFolderId, readFolders } from './folders';
 import {
   describeFile,
@@ -19,8 +19,10 @@ import {
   validFilename,
 } from './file-records';
 import {
+  authorizeManagementToken,
   jsonResponse,
   readLimitedJson,
+  sameOrigin,
   streamFixedLength,
   UploadBodyError,
   type WorkerEnv,
@@ -382,10 +384,12 @@ export async function handleFilesApi(
   }
   if (request.method === 'PATCH') return updateFile(request, env.FILES, id);
   if (!settings.publicEnabled) {
-    if (!request.headers.get('authorization'))
+    if (request.headers.has('Authorization')) {
+      const authorizationError = await authorizeManagementToken(request, env);
+      if (authorizationError) return authorizationError;
+    } else if (!sameOrigin(request) || !(await hasAdminSession(request, env))) {
       return jsonResponse({ error: 'Public downloads are paused.' }, 403);
-    const authorizationError = await authorizeManagement(request, env);
-    if (authorizationError) return authorizationError;
+    }
   }
   const record = await env.FILES.head(`${recordPrefix}${id}`);
   if (!record) return jsonResponse({ error: 'File not found.' }, 404);

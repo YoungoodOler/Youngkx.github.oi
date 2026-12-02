@@ -1,5 +1,26 @@
 /* Article-page shell: hero, reading surface, code blocks, TOC and tools.
  * Kept out of globals.css so other routes do not download it. */
+html:not([data-theme='light']) .modern-article-page > .page-backdrop {
+  --pb-line: #a9b4cb0f;
+  --pb-lit: #b8c8f780;
+}
+html:not([data-theme='light']) .modern-article-page > .page-backdrop::before {
+  background: linear-gradient(180deg, #14161b, var(--bg) 64%);
+}
+html:not([data-theme='light']) .modern-article-page > .page-backdrop .page-backdrop__beam {
+  display: none;
+}
+html:not([data-theme='light']) .modern-article-hero h1,
+html:not([data-theme='light']) .modern-article-content :is(h1, h2, h3, h4) {
+  color: #f3f5fb;
+}
+html:not([data-theme='light']) :is(.article-breadcrumb, .article-meta) {
+  color: #b0bad2;
+}
+html:not([data-theme='light']) .modern-article-content {
+  color: #cbd1de;
+}
+
 .modern-article-hero {
   min-height: 620px;
   display: flex;
@@ -7,19 +28,7 @@
   padding: 150px 0 78px;
   overflow: hidden;
   position: relative;
-  background: linear-gradient(180deg, transparent 40%, #08090d8c);
   border-bottom: 1px solid var(--line);
-}
-.modern-article-hero::after {
-  content: '';
-  position: absolute;
-  width: 48vw;
-  height: 48vw;
-  right: -8vw;
-  top: -25vw;
-  border: 1px solid #809bff1f;
-  border-radius: 50%;
-  box-shadow: inset 0 0 100px #7489e90d;
 }
 .modern-article-hero > .shell {
   position: relative;
@@ -681,6 +690,17 @@
 html[data-theme='light'] .modern-article-hero {
   background: linear-gradient(180deg, transparent 40%, #f3f1eb8c);
 }
+html[data-theme='light'] .modern-article-hero::after {
+  content: '';
+  position: absolute;
+  width: 48vw;
+  height: 48vw;
+  right: -8vw;
+  top: -25vw;
+  border: 1px solid #809bff1f;
+  border-radius: 50%;
+  box-shadow: inset 0 0 100px #7489e90d;
+}
 html[data-theme='light'] .modern-article-content {
   color: #505663;
   background: linear-gradient(145deg, #fffefafa, #f6f4eefa);
@@ -717,8 +737,8 @@ html[data-theme='light'] .modern-article-tools button.active {
 
 @media (max-width: 900px) {
   .modern-article-hero {
-    min-height: 500px;
-    padding: 130px 0 58px;
+    min-height: 400px;
+    padding: calc(var(--nav-row-height) + 46px) 0 44px;
   }
   .modern-article-hero h1 {
     font-size: clamp(42px, 12vw, 66px);

@@ -27,7 +27,8 @@ export default function ArticlesDotGrid() {
   const spotRef = useRef<HTMLDivElement>(null);
   const dotsRef = useRef<HTMLDivElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
-  const gridRef = useRef({ width: 0, originX: 0, originY: 0 });
+  const gridRef = useRef({ width: 0, band: 0, originX: 0, originY: 0 });
+  const redrawSpot = useRef<(() => void) | null>(null);
   const [visible, setVisible] = useState(false);
   const [hover, setHover] = useState(false);
   const [idle, setIdle] = useState(true);
@@ -60,8 +61,9 @@ export default function ArticlesDotGrid() {
       const rows = Math.max(1, Math.floor((height + gap) / cell));
       const originX = (width - cols * cell) / 2;
       const originY = (height - rows * cell) / 2;
-      gridRef.current = { width, originX, originY };
+      gridRef.current = { width, band: Math.min(400, height), originX, originY };
       frame.style.backgroundPosition = `${originX}px ${originY}px`;
+      redrawSpot.current?.();
     };
     const observer = new ResizeObserver(layout);
     layout();
@@ -114,20 +116,19 @@ export default function ArticlesDotGrid() {
     const spot = spotRef.current;
     const dots = dotsRef.current;
     if (!viewport || !spot || !dots || !showGhost) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const wrap = (value: number) => ((value % cell) + cell) % cell;
     const bounds = viewport.getBoundingClientRect();
-    const band = Math.min(400, bounds.height);
     const start = pointerRef.current;
     const from =
-      start && start.y - bounds.top < band + radius * 0.5
+      !motion.matches && start && start.y - bounds.top < gridRef.current.band + radius * 0.5
         ? { x: start.x - bounds.left, y: start.y - bounds.top }
         : null;
-    const began = performance.now();
     let frame = 0;
-    const tick = (now: number) => {
-      const t = (now - began) / 1000;
-      const { width, originX, originY } = gridRef.current;
+    let last = 0;
+    let t = 0;
+    const draw = () => {
+      const { width, band, originX, originY } = gridRef.current;
       const x =
         width * 0.58 +
         width * 0.36 * (0.62 * Math.sin(t * 0.16 + 0.4) + 0.38 * Math.sin(t * 0.07 + 2.2));
@@ -136,14 +137,38 @@ export default function ArticlesDotGrid() {
         band * 0.3 * (0.6 * Math.sin(t * 0.12 + 1.1) + 0.4 * Math.sin(t * 0.05 + 0.3));
       const progress = Math.min(1, t / 3.2);
       const blend = progress * progress * progress * (progress * (progress * 6 - 15) + 10);
-      const left = (from && !reduced ? from.x + (x - from.x) * blend : x) - radius;
-      const top = (from && !reduced ? from.y + (y - from.y) * blend : y) - radius;
+      const left = (from ? from.x + (x - from.x) * blend : x) - radius;
+      const top = (from ? from.y + (y - from.y) * blend : y) - radius;
       spot.style.transform = `translate3d(${left.toFixed(1)}px, ${top.toFixed(1)}px, 0)`;
       dots.style.transform = `translate3d(${(wrap(originX - left) - cell).toFixed(1)}px, ${(wrap(originY - top) - cell).toFixed(1)}px, 0)`;
-      if (!reduced) frame = requestAnimationFrame(tick);
     };
-    tick(began);
-    return () => cancelAnimationFrame(frame);
+    const tick = (now: number) => {
+      t += Math.max(0, now - last) / 1000;
+      last = now;
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+    const syncPlayback = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (document.hidden) return;
+      draw();
+      if (motion.matches) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
+    redrawSpot.current = () => {
+      if (!frame && !document.hidden) draw();
+    };
+    motion.addEventListener('change', syncPlayback);
+    document.addEventListener('visibilitychange', syncPlayback);
+    syncPlayback();
+    return () => {
+      cancelAnimationFrame(frame);
+      redrawSpot.current = null;
+      motion.removeEventListener('change', syncPlayback);
+      document.removeEventListener('visibilitychange', syncPlayback);
+    };
   }, [showGhost]);
 
   return (

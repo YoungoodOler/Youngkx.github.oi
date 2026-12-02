@@ -56,8 +56,8 @@ function categoryId(tag: string) {
     .join('-')}`;
 }
 
-function validateArticles(records: ArticleRecord[]) {
-  const paths = new Set<string>();
+function indexArticles(records: ArticleRecord[]) {
+  const byPath = new Map<string, ArticleRecord>();
   for (const article of records) {
     if (
       !article.path?.length ||
@@ -69,12 +69,13 @@ function validateArticles(records: ArticleRecord[]) {
       throw new Error(`文章数据不完整：${article.title || '未命名文章'}`);
     }
     const articlePath = article.path.join('/').normalize('NFC');
-    if (paths.has(articlePath)) throw new Error(`文章路径重复：${articlePath}`);
-    paths.add(articlePath);
+    if (byPath.has(articlePath)) throw new Error(`文章路径重复：${articlePath}`);
+    byPath.set(articlePath, article);
   }
+  return byPath;
 }
 
-validateArticles(articles);
+const articlesByPath = indexArticles(articles);
 
 export const articleSummaries: ArticleSummary[] = articles
   .filter((article) => !article.parentPath)
@@ -115,11 +116,7 @@ export const categorySummaries: CategorySummary[] = tags.map((tag, index) => ({
 }));
 
 export function getArticleByPath(articlePath: string[]) {
-  const normalizedPath = articlePath.map((segment) => segment.normalize('NFC')).join('/');
-  return articles.find(
-    (article) =>
-      article.path.map((segment) => segment.normalize('NFC')).join('/') === normalizedPath,
-  );
+  return articlesByPath.get(articlePath.join('/').normalize('NFC'));
 }
 
 export { articles };

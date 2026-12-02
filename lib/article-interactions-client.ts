@@ -1,3 +1,5 @@
+import { withRequestTimeout } from './request-timeout';
+
 export class InteractionError extends Error {
   constructor(
     message: string,
@@ -7,17 +9,19 @@ export class InteractionError extends Error {
   }
 }
 
-export async function interactionRequest<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
-    ...init,
-  });
-  const payload = await response.json();
-  if (!response.ok)
-    throw new InteractionError(payload.error || '操作失败，请稍后再试。', response.status);
-  return payload as T;
+export function interactionRequest<T>(url: string, init?: RequestInit): Promise<T> {
+  return withRequestTimeout(async (signal) => {
+    const response = await fetch(url, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...init,
+      signal,
+    });
+    const payload = await response.json();
+    if (!response.ok)
+      throw new InteractionError(payload.error || '操作失败，请稍后再试。', response.status);
+    return payload as T;
+  }, init?.signal);
 }
 
 export function interactionErrorMessage(error: unknown) {

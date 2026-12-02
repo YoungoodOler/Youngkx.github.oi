@@ -90,7 +90,7 @@ async function handleLinksApi(request: Request, env: WorkerEnv, url: URL) {
     };
     await env.LINKS.put(linksKey, JSON.stringify(payload));
     const response = jsonResponse(payload);
-    if (env.LINKS_LOCAL_PREVIEW !== 'true' && url.hostname === 'www.youngkx.cn') {
+    if (url.hostname === 'www.youngkx.cn') {
       const dispatched =
         env.LINKS_PUBLISH_TOKEN && (await dispatchLinksPublish(env.LINKS_PUBLISH_TOKEN, updatedAt));
       response.headers.set('X-Friend-Links-Publish', dispatched ? 'queued' : 'unconfirmed');

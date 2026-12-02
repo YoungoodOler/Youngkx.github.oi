@@ -396,6 +396,28 @@ describe('multipart uploads', () => {
     expect((await response.json()).file.size).toBe(size);
   });
 
+  it('keeps a published file when receipt cleanup fails and retries cleanup on completion replay', async () => {
+    const env = createEnv();
+    const session = await startMultipart(env);
+    const part = await sendPart(env, session);
+    const receiptKey = `uploads/${session.id}/parts/001`;
+    const path = `${uploadPath(session)}/complete`;
+    env.FILES.delete.mockRejectedValueOnce(new Error('Temporary storage failure'));
+    const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const completed = await jsonCall(env, path, { parts: [part] });
+      expect(completed.status).toBe(200);
+      const { file } = await completed.json();
+      expect(env.FILES.objects.has(`files/${session.id}`)).toBe(true);
+      expect((await (await call(env)).json()).files).toEqual([file]);
+      expect(env.FILES.objects.has(receiptKey)).toBe(true);
+      expect(await (await jsonCall(env, path, { parts: [part] })).json()).toEqual({ file });
+      expect(env.FILES.objects.has(receiptKey)).toBe(false);
+    } finally {
+      logger.mockRestore();
+    }
+  });
+
   it('rejects missing, duplicate, out-of-order and forged completion receipts and cleans all parts', async () => {
     for (const makeParts of [
       () => [],

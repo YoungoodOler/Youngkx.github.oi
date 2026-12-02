@@ -43,7 +43,7 @@ for (const control of ['移动挂绳顶端', '翻转 Youngkx 名片']) {
 
 test('证件可横跨首页并在页面两侧停住', async ({ page }) => {
   const { card, canvas, before } = await openHomePass(page);
-  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  const pageWidth = await page.evaluate(() => document.body.clientWidth);
   expect(canvas.x).toBe(0);
   expect(canvas.width).toBe(pageWidth);
   const y = before.y + before.height / 2;

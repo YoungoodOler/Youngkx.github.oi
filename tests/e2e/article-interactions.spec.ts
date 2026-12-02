@@ -69,6 +69,8 @@ test('访客可以点赞、自定义用户名评论并回复，刷新后仍保�
   try {
     await page.addInitScript(() => {
       localStorage.setItem('youngkx-theme', 'dark');
+      Object.defineProperty(AbortSignal, 'any', { value: undefined });
+      Object.defineProperty(AbortSignal, 'timeout', { value: undefined });
     });
     await page.goto(article, { waitUntil: 'domcontentloaded' });
     const like = page.getByRole('button', { name: '点赞文章', exact: true });
@@ -413,6 +415,9 @@ test('评论与回复发送和分页后保持先后顺序，管理员可确认�
   await ownerEntry.click();
   await actions.getByRole('link', { name: 'Repo 管理' }).click();
   await expect(page).toHaveURL(/\/repo\/manage\/$/);
+  await expect(ownerEntry).toBeVisible();
+  await page.getByRole('link', { name: 'View Repo' }).click();
+  await expect(page).toHaveURL(/\/repo\/$/);
   await ownerEntry.click();
   await actions.getByRole('button', { name: '退出登录', exact: true }).click();
   await expect(guestEntry).toBeVisible();

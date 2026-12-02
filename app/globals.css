@@ -18,7 +18,7 @@
   --safe-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --shell-gutter: max(48px, var(--safe-inline));
   --shell-max-width: 1280px;
-  --nav-row-height: 82px;
+  --nav-row-height: 74px;
   --site-nav-height: calc(var(--nav-row-height) + var(--safe-top));
 }
 
@@ -36,11 +36,33 @@ button { font: inherit; }
 .progress { position: fixed; left: 0; right: 0; top: var(--safe-top); height: 2px; z-index: 100; transform-origin: 0 50%; background: linear-gradient(90deg, #7794bd, #c6d0df, #8ca2be); }
 .site-transition { position:fixed; inset:0; z-index:300; overflow:hidden; pointer-events:none; }
 .site-transition-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; }
-html.theme-changing .nav::before,html.theme-changing body,html.theme-changing .theme-toggle,html.theme-changing .category-group,html.theme-changing .modern-article-hero,html.theme-changing .modern-article-content,html.theme-changing .modern-copyright,html.theme-changing .modern-article-tools,html.theme-changing .modern-toc { transition:none!important; }
+html.theme-changing .nav,html.theme-changing body,html.theme-changing .theme-toggle,html.theme-changing .category-group,html.theme-changing .modern-article-hero,html.theme-changing .modern-article-content,html.theme-changing .modern-copyright,html.theme-changing .modern-article-tools,html.theme-changing .modern-toc { transition:none!important; }
 
 /* Reserve the theme button column on the home page too. */
-.nav { --nav-underline-offset: 6px; --header-gutter: max(var(--shell-gutter), (100% - var(--shell-max-width)) / 2); height: var(--site-nav-height); padding-top: var(--safe-top); display: grid; grid-template-columns: 58px minmax(0, 1fr) 96px max-content; align-items: center; position: fixed; inset: 0 0 auto; z-index: 90; border-bottom: 1px solid var(--line); isolation: isolate; }
-.nav::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: #08090dc2; backdrop-filter: blur(18px) saturate(125%); }
+.nav {
+  --nav-underline-offset: 6px;
+  --header-gutter: max(var(--shell-gutter), (100% - var(--shell-max-width)) / 2);
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 90;
+  width: 100%;
+  height: var(--site-nav-height);
+  padding-top: var(--safe-top);
+  padding-inline: var(--header-gutter);
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 96px max-content;
+  align-items: center;
+  background: rgb(8 9 13 / 58%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+  backdrop-filter: blur(16px) saturate(125%);
+}
+.nav::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--header-gutter) 0;
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
 .brand {
   position: relative;
   grid-area: 1 / 1;
@@ -175,7 +197,7 @@ html.theme-changing .nav::before,html.theme-changing body,html.theme-changing .t
 html[data-theme='light'] { --ink:#171922; --muted:#686d7c; --line:#13182621; --bg:#f3f1eb; --accent:#526fc8; color-scheme:only light; }
 html,.home-page { color-scheme:only dark; }
 html[data-theme='light'] body::before { opacity:.027; mix-blend-mode:multiply; }
-html[data-theme='light'] .nav:not(.home-page > .nav)::before { background:#f3f1ebcc; }
+html[data-theme='light'] .nav:not(.home-page > .nav) { background:rgb(243 241 235 / 64%); }
 html[data-theme='light'] .nav-links:not(.home-page *) a:where(:not(:hover, :focus-visible, [aria-current])) { color:#5e6473; }
 html[data-theme='light'] .section-heading h2 em { -webkit-text-stroke:1px #171922b8; }
 html[data-theme='light'] .footer:not(.home-page > .footer) { color:#686e7c; }
@@ -200,12 +222,6 @@ html[data-theme='light'] .site-status:not(.home-page *) { color:#5b6070; }
   body:has(> .home-page) > .status-bar-background { background-color: var(--site-dark-background); }
 }
 
-@media (max-width: 900px), (hover: none) and (pointer: coarse) {
-  .nav.shell { width: 100%; padding-inline: var(--header-gutter); background: var(--bg); border-bottom: 0; }
-  .nav::before { inset: auto var(--header-gutter) 0; width: auto; height: 1px; transform: none; border-bottom: 1px solid var(--line); background: none; backdrop-filter: none; }
-  html[data-theme='light'] .nav:not(.home-page > .nav)::before { background: none; }
-}
-
 @media (max-width: 900px), (max-height: 560px) and (hover: none) and (pointer: coarse) {
   .nav { display: flex; justify-content: space-between; }
   .nav .brand { flex: 0 0 44px; }
@@ -227,7 +243,7 @@ html[data-theme='light'] .site-status:not(.home-page *) { color:#5b6070; }
 }
 
 @media (max-width: 900px) {
-  :root { --nav-row-height: 76px; --shell-gutter: max(20px, var(--safe-inline)); --shell-max-width: 720px; }
+  :root { --nav-row-height: 70px; --shell-gutter: max(20px, var(--safe-inline)); --shell-max-width: 720px; }
   .section { padding-block: 100px; }
   .section-heading { grid-template-columns: 1fr; gap: 38px; }
   .section-heading h2 { margin: 0; }

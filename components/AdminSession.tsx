@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { managementTokenKey, writeStoredValue } from '@/lib/browser-storage';
+import { withRequestTimeout } from '@/lib/request-timeout';
 
 type Session = { authorized: boolean; preview?: boolean };
 type AdminSession = Session & {
@@ -24,17 +25,15 @@ type AdminSession = Session & {
 const AdminContext = createContext<AdminSession | null>(null);
 const adminEndpoint = '/api/admin';
 
-async function requestSession(init?: RequestInit): Promise<Session> {
-  const response = await fetch(adminEndpoint, {
-    cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
-    ...init,
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || typeof data?.authorized !== 'boolean') {
-    throw new Error(data?.error || '暂时无法连接站长登录，请稍后重试。');
-  }
-  return data as Session;
+function requestSession(init?: RequestInit): Promise<Session> {
+  return withRequestTimeout(async (signal) => {
+    const response = await fetch(adminEndpoint, { cache: 'no-store', ...init, signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || typeof data?.authorized !== 'boolean') {
+      throw new Error(data?.error || '暂时无法连接站长登录，请稍后重试。');
+    }
+    return data as Session;
+  }, init?.signal);
 }
 
 export function AdminSessionProvider({ children }: { children: ReactNode }) {
@@ -50,9 +49,7 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
       statusRequest.current?.abort();
       const controller = new AbortController();
       statusRequest.current = controller;
-      void requestSession({
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-      })
+      void requestSession({ signal: controller.signal })
         .then((value) => {
           if (!controller.signal.aborted) setSession(value);
         })

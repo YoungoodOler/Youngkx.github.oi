@@ -1,6 +1,7 @@
 'use client';
 
 import { multipartPartSizeMiB, type RepositoryUpload } from '@/lib/file-repository';
+import { withRequestTimeout } from '@/lib/request-timeout';
 import { RepositoryError, repositoryRequest } from './RepositoryShared';
 
 type UploadOptions = {
@@ -196,11 +197,12 @@ export async function uploadRepositoryFile(options: UploadOptions): Promise<unkn
   } catch (reason) {
     if (sessionPath) {
       try {
-        await repositoryRequest(sessionPath, {
-          method: 'DELETE',
-          signal: AbortSignal.timeout(10_000),
-          keepalive: true,
-        });
+        const path = sessionPath;
+        await withRequestTimeout(
+          (signal) => repositoryRequest(path, { method: 'DELETE', signal, keepalive: true }),
+          null,
+          10_000,
+        );
       } catch {
         /* Cleanup is best effort when the server cannot be reached. */
       }

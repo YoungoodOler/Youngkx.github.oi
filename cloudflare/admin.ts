@@ -1,5 +1,6 @@
 import {
   authorizeManagementToken,
+  isLocalPreview,
   jsonResponse,
   readLimitedJson,
   sameOrigin,
@@ -61,9 +62,11 @@ export async function hasAdminSession(request: Request, env: WorkerEnv) {
 }
 
 export async function authorizeManagement(request: Request, env: WorkerEnv) {
-  if (env.LINKS_LOCAL_PREVIEW === 'true') return null;
-  if (!request.headers.has('Authorization') && (await hasAdminSession(request, env))) {
-    if (request.method !== 'GET' && !sameOrigin(request, env)) {
+  if (
+    isLocalPreview(request, env) ||
+    (!request.headers.has('Authorization') && (await hasAdminSession(request, env)))
+  ) {
+    if (request.method !== 'GET' && !sameOrigin(request)) {
       return jsonResponse({ error: 'Please manage this site from its own pages.' }, 403);
     }
     return null;
@@ -105,10 +108,10 @@ export async function handleAdmin(request: Request, env: WorkerEnv) {
     }
     return jsonResponse({
       authorized: session !== null,
-      preview: env.LINKS_LOCAL_PREVIEW === 'true',
+      preview: isLocalPreview(request, env),
     });
   }
-  if (!sameOrigin(request, env)) {
+  if (!sameOrigin(request)) {
     return jsonResponse({ error: '请在本站操作。' }, 403);
   }
 

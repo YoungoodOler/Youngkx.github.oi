@@ -192,17 +192,46 @@ describe('Cloudflare Worker', () => {
     }
   });
 
-  it('unlocks the manager only when the local preview flag is present', async () => {
-    const local = await worker.fetch(
-      new Request('https://www.youngkx.cn/api/links/admin'),
-      createEnv({ token: '', localPreview: 'true' }),
+  it('unlocks the manager only on loopback with the local preview flag', async () => {
+    const preview = createEnv({ token: '', localPreview: 'true' });
+    for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+      const local = `http://${host}:8788/api`;
+      expect((await worker.fetch(new Request(`${local}/links/admin`), preview)).status).toBe(200);
+      expect(await (await worker.fetch(new Request(`${local}/admin`), preview)).json()).toEqual({
+        authorized: false,
+        preview: true,
+      });
+    }
+    const production = 'https://www.youngkx.cn/api';
+    expect((await worker.fetch(new Request(`${production}/links/admin`), preview)).status).toBe(
+      503,
     );
-    const production = await worker.fetch(
-      new Request('https://www.youngkx.cn/api/links/admin'),
+    expect(await (await worker.fetch(new Request(`${production}/admin`), preview)).json()).toEqual({
+      authorized: false,
+      preview: false,
+    });
+    const localWithoutPreview = await worker.fetch(
+      new Request('http://127.0.0.1:8788/api/links/admin'),
       createEnv({ token: '' }),
     );
+    expect(localWithoutPreview.status).toBe(503);
+  });
 
-    expect(local.status).toBe(200);
-    expect(production.status).toBe(503);
+  it('accepts local preview saves only from the same origin', async () => {
+    const env = createEnv({ token: '', localPreview: 'true' });
+    const local = 'http://127.0.0.1:8788';
+    const save = (origin) =>
+      worker.fetch(
+        new Request(`${local}/api/links`, {
+          method: 'PUT',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify(validDirectory),
+        }),
+        env,
+      );
+    expect((await save('http://127.0.0.1:8789')).status).toBe(403);
+    expect((await save('https://elsewhere.example')).status).toBe(403);
+    expect(env.LINKS.put).not.toHaveBeenCalled();
+    expect((await save(local)).status).toBe(200);
   });
 });

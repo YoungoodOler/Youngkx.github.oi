@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestHarness } from 'wrangler';
 import { sendPendingCommentEmails } from '../cloudflare/comment-emails';
+import { defaultRepositorySettings } from '../lib/file-repository';
 
 const article = '/2026/11/04/first/';
 const otherArticle = '/2026/11/04/second/';
@@ -87,6 +88,58 @@ async function snapshot(cookie, selected = article, extra = {}) {
 }
 
 describe('article interactions in the actual Workers and D1 runtime', () => {
+  it('lets a signed-in admin preview a paused file while the public link stays closed', async () => {
+    const endpoint = `${origin}/api/files`;
+    const authorization = { Authorization: `Bearer ${adminToken}` };
+    const settings = (publicEnabled) =>
+      server.fetch(`${endpoint}/settings`, {
+        method: 'PUT',
+        headers: { ...authorization, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...defaultRepositorySettings(), publicEnabled }),
+      });
+    const signedIn = await server.fetch(`${origin}/api/admin`, {
+      method: 'POST',
+      headers: { ...authorization, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ remember: false }),
+    });
+    expect(signedIn.status).toBe(200);
+    const cookie = { Cookie: signedIn.headers.get('set-cookie').split(';')[0] };
+    const created = await server.fetch(`${endpoint}/folders`, {
+      method: 'POST',
+      headers: { ...cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Paused download fixture' }),
+    });
+    expect(created.status).toBe(201);
+    const { folder } = await created.json();
+    const uploaded = await server.fetch(`${endpoint}?name=sample.png&folderId=${folder.id}`, {
+      method: 'POST',
+      headers: { ...cookie, 'Content-Length': '4' },
+      body: 'test',
+    });
+    expect(uploaded.status).toBe(201);
+    const { file } = await uploaded.json();
+    const download = `${endpoint}/${file.id}`;
+    try {
+      expect((await settings(false)).status).toBe(200);
+      expect((await server.fetch(download)).status).toBe(403);
+      const preview = `${download}?preview=1`;
+      expect((await server.fetch(preview, { method: 'HEAD' })).status).toBe(403);
+      const response = await server.fetch(preview, { headers: cookie });
+      expect(response.headers.get('content-type')).toBe('image/png');
+      expect(await response.text()).toBe('test');
+      expect(
+        (await server.fetch(download, { method: 'HEAD', headers: authorization })).status,
+      ).toBe(200);
+    } finally {
+      await settings(true);
+      await server.fetch(download, { method: 'DELETE', headers: authorization });
+      await server.fetch(`${endpoint}/folders/${folder.id}`, {
+        method: 'DELETE',
+        headers: authorization,
+      });
+    }
+  });
+
   it('shares a revocable admin session with comments, Links, and Repo and honors the remember option', async () => {
     const login = (token, remember, requestOrigin = origin) =>
       server.fetch(`${origin}/api/admin`, {

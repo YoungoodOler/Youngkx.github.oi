@@ -37,7 +37,7 @@ describe('local manage token verification', () => {
       expect.objectContaining({
         method: 'GET',
         headers: { Authorization: `Bearer ${testToken}` },
-        redirect: 'error',
+        redirect: 'manual',
         cache: 'no-store',
         signal: expect.any(AbortSignal),
       }),

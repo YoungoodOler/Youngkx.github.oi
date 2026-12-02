@@ -112,6 +112,15 @@ async function abortOpenSession(bucket: R2Bucket, session: UploadSession) {
   if (await claim(bucket, session, 'abort')) await cleanClaimedSession(bucket, session);
 }
 
+async function discardPublishedPartReceipts(bucket: R2Bucket, id: string, receipts?: R2Object[]) {
+  try {
+    const staged = receipts ?? (await privateObjects(bucket, `${sessionPrefix(id)}parts/`));
+    if (staged.length) await bucket.delete(staged.map(({ key }) => key));
+  } catch {
+    console.error(JSON.stringify({ message: 'published upload receipt cleanup failed', id }));
+  }
+}
+
 function validateLimit(size: number, settings: RepositorySettings) {
   if (size > Math.min(settings.maxUploadMiB, maximumUploadMiB) * 1024 * 1024) {
     throw new UploadError(413, `Files must be ${settings.maxUploadMiB} MiB or smaller.`);
@@ -210,9 +219,13 @@ async function completeUpload(
   settings: RepositorySettings,
 ) {
   const existingClaim = await bucket.head(claimKey(session.id));
-  const published = await bucket.head(`${recordPrefix}${session.id}`);
-  if (existingClaim?.customMetadata?.operation === 'complete' && published)
-    return jsonResponse({ file: describeFile(published) });
+  if (existingClaim?.customMetadata?.operation === 'complete') {
+    const published = await bucket.head(`${recordPrefix}${session.id}`);
+    if (published) {
+      await discardPublishedPartReceipts(bucket, session.id);
+      return jsonResponse({ file: describeFile(published) });
+    }
+  }
   let value: Record<string, unknown>;
   try {
     value = await readInput(request);
@@ -223,6 +236,8 @@ async function completeUpload(
   if (!(await claim(bucket, session, 'complete')))
     throw new UploadError(409, 'This upload is completing or being cancelled.');
   let assembled = false;
+  let receipts: R2Object[];
+  let file: RepositoryFile;
   try {
     validateLimit(session.size, settings);
     if (!session.folderId || !(await folderExists(bucket, session.folderId)))
@@ -233,20 +248,23 @@ async function completeUpload(
     const count = Math.ceil(session.size / partBytes);
     if (!Array.isArray(value.parts) || value.parts.length !== count)
       throw new UploadError(400, 'Provide every uploaded part exactly once.');
-    const receipts = await privateObjects(bucket, `${sessionPrefix(session.id)}parts/`);
+    receipts = await privateObjects(bucket, `${sessionPrefix(session.id)}parts/`);
     if (receipts.length !== count) throw new UploadError(400, 'Some upload parts are missing.');
+    const receiptsByNumber = new Map(
+      receipts.map(({ customMetadata }) => [customMetadata?.partNumber, customMetadata]),
+    );
     const parts: R2UploadedPart[] = [];
     for (let index = 0; index < count; index += 1) {
       const number = index + 1;
       const part: unknown = value.parts[index];
-      const receipt = receipts.find((item) => item.customMetadata?.partNumber === String(number));
+      const receipt = receiptsByNumber.get(String(number));
       const expectedBytes = Math.min(partBytes, session.size - index * partBytes);
       if (
         !isRecord(part) ||
         part.partNumber !== number ||
         typeof part.etag !== 'string' ||
-        part.etag !== receipt?.customMetadata?.etag ||
-        Number(receipt.customMetadata?.size) !== expectedBytes
+        part.etag !== receipt?.etag ||
+        Number(receipt.size) !== expectedBytes
       ) {
         throw new UploadError(
           400,
@@ -259,7 +277,7 @@ async function completeUpload(
     assembled = true;
     if (object.size !== session.size)
       throw new UploadError(400, 'The completed file size does not match the declared size.');
-    const file: RepositoryFile = {
+    file = {
       id: session.id,
       name: session.name,
       description: session.description,
@@ -269,13 +287,13 @@ async function completeUpload(
     };
     if (!(await putFileRecord(bucket, file)))
       throw new Error('The completed file metadata could not be saved.');
-    // Keep only the small session/claim as an idempotency receipt. Part receipts are no longer needed.
-    await bucket.delete(receipts.map((item) => item.key));
-    return jsonResponse({ file });
   } catch (error) {
     await cleanClaimedSession(bucket, session, assembled);
     throw error;
   }
+  // The record makes the completed file visible. Cleanup failures must not roll it back.
+  await discardPublishedPartReceipts(bucket, session.id, receipts);
+  return jsonResponse({ file });
 }
 
 export async function handleMultipartUploads(

@@ -35,6 +35,10 @@
   background: #7e99ff14;
 }
 
+html[data-theme='light'] :is(.modern-article-content > table, .markdown-table > table) th {
+  color: var(--ink);
+}
+
 :is(.modern-article-content > table, .markdown-table > table) :is(th, td) {
   padding: 12px 14px;
   border: 1px solid var(--line);

@@ -63,6 +63,44 @@ test('导航和 Cards 标题保留各自的界面字体', async ({ page }) => {
   await expect(page.locator('.nav-links a[href="#interactive-cards"]')).toHaveText('Cards');
 });
 
+test('文章区点阵随系统动效设置暂停并恢复', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('#posts')
+    .evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
+
+  const ghost = page.locator('.articles-dot-grid__ghost');
+  const spot = ghost.locator('.articles-dot-grid__spot');
+  const position = () => spot.evaluate((element: HTMLElement) => element.style.transform);
+  await expect(ghost).toHaveAttribute('data-on', '');
+  const moving = await position();
+  expect(moving).toContain('translate3d');
+  await expect.poll(position).not.toBe(moving);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(ghost).toHaveCSS('transition-duration', '0s');
+  const paused = await spot.evaluate(async (element: HTMLElement) => {
+    await new Promise(requestAnimationFrame);
+    const start = element.style.transform;
+    for (let frame = 0; frame < 12; frame++) await new Promise(requestAnimationFrame);
+    return { start, end: element.style.transform };
+  });
+  expect(paused.end).toBe(paused.start);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(position).not.toBe(paused.end);
+
+  if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+    const canvas = page.locator('.articles-dot-grid__viewport canvas');
+    await expect(canvas).toBeInViewport();
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('找不到点阵画布');
+    await page.mouse.move(box.x + box.width / 2, Math.max(0, box.y) + 20);
+    await expect(ghost).not.toHaveAttribute('data-on', '');
+    await expect(ghost).toHaveAttribute('data-on', '');
+  }
+});
+
 test('滚轮连续通过 Cards 且可以立即反向滚动', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.startsWith('mobile'), '桌面滚轮回归测试');
   await useStoredTheme(page);
@@ -391,7 +429,7 @@ test('主题切换保留粒子幕并快速应用新主题', async ({ page }) => 
   await expect(themeToggle).toBeInViewport({ ratio: 1 });
   await expect(page.locator('footer .theme-toggle')).toHaveCount(0);
   if (mobile) {
-    await expect(header).toHaveCSS('background-color', 'rgb(8, 9, 13)');
+    await expect(header).toHaveCSS('background-color', 'rgba(8, 9, 13, 0.58)');
     await expect(page.locator('.status-bar-background')).toHaveCSS(
       'background-color',
       'rgb(8, 9, 13)',
@@ -404,7 +442,7 @@ test('主题切换保留粒子幕并快速应用新主题', async ({ page }) => 
   const lightBackground = 'rgb(243, 241, 235)';
   await expect(page.locator('body')).toHaveCSS('background-color', lightBackground);
   if (mobile) {
-    await expect(header).toHaveCSS('background-color', lightBackground);
+    await expect(header).toHaveCSS('background-color', 'rgba(243, 241, 235, 0.64)');
     await expect(page.locator('.status-bar-background')).toHaveCSS(
       'background-color',
       lightBackground,

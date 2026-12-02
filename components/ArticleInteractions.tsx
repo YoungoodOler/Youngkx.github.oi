@@ -100,7 +100,6 @@ function useCommentEmails(
       return;
     }
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     const requests: Promise<{ emails: CommentEmails }>[] = [];
     for (let index = 0; index < guests.length; index += maximumCommentEmailLookupIds) {
       const params = new URLSearchParams(query);
@@ -109,7 +108,7 @@ function useCommentEmails(
       }
       requests.push(
         interactionRequest(`/api/articles/admin/comment-emails?${params}`, {
-          signal,
+          signal: controller.signal,
         }),
       );
     }
@@ -517,11 +516,7 @@ export default function ArticleInteractions({
         if (focus && Number.isSafeInteger(Number(focus))) params.set('focus', focus);
         const result = await interactionRequest<Interactions>(
           `/api/articles/interactions?${params}`,
-          {
-            signal: signal
-              ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
-              : AbortSignal.timeout(15_000),
-          },
+          { signal },
         );
         if (!signal?.aborted) {
           setData(
@@ -714,7 +709,7 @@ export default function ArticleInteractions({
         <div>
           {!isFriendLinks && <span className="interaction-eyebrow">CONVERSATION</span>}
           <h2 id="article-comments-title">
-            {isFriendLinks ? '留言板' : '评论'}
+            {isFriendLinks ? '留言板' : '评论 '}
             {!isFriendLinks && <span>{data?.commentCount ?? '—'}</span>}
           </h2>
         </div>
@@ -899,7 +894,10 @@ export default function ArticleInteractions({
         aria-busy={loading}
       >
         <div className="article-comments-heading">
-          <h2 id="friend-links-messages-title">留言{data && <span>{data.commentCount}</span>}</h2>
+          <h2 id="friend-links-messages-title">
+            {data ? '留言 ' : '留言'}
+            {data && <span>{data.commentCount}</span>}
+          </h2>
         </div>
         {messages}
       </section>,

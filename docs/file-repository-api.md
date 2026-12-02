@@ -88,7 +88,7 @@ const page: RepositoryListing = await response.json();
 
 共享工具为 `filePreviewType(name)`、`filePreviewPath(id)`。不带 `preview=1` 的原地址继续强制附件下载。预览同样返回 no-store、nosniff 和 sandbox 响应头；公开暂停时不能通过预览地址绕过权限。旧文件无需迁移或重新上传。
 
-`publicEnabled: false` 时，公开列表仍返回设置，但 `files: []`、`folders: []`、`cursor: null`；公开直链返回 `403`。管理列表和上传、删除不受影响。暂停期间管理员也可以携带 token 请求下载接口。
+`publicEnabled: false` 时，公开列表仍返回设置，但 `files: []`、`folders: []`、`cursor: null`；公开直链返回 `403`。管理员可通过本站登录会话或 Bearer token 下载和预览文件，也可以继续管理文件。
 
 ## 自建文件夹
 
@@ -206,7 +206,7 @@ import { fileDownloadPath } from '@/lib/file-repository';
 
 ```powershell
 npm.cmd run build
-npx.cmd wrangler dev --local --port 8787 --local-upstream www.youngkx.cn
+npx.cmd wrangler dev --local --ip 127.0.0.1 --port 8787 --local-upstream 127.0.0.1:8787 --upstream-protocol http
 ```
 
 访问 `http://localhost:8787`，使用本地 token。所有数据写入本地模拟 R2，不会写入线上。单独 `next dev` 的 3000 端口不提供这些 Worker API；前端如需要热更新，应自行在开发模式配置到 8787 的同源 API 代理，或者构建后从 Wrangler 联调。
@@ -220,10 +220,10 @@ npx.cmd wrangler dev --local --port 8787 --local-upstream www.youngkx.cn
 另保留一种严格可选的本机验证方式：
 
 ```powershell
-npx.cmd wrangler dev --local --ip 127.0.0.1 --port 8787 --local-upstream localhost --var LINKS_LOCAL_AUTH_ORIGIN:https://www.youngkx.cn
+npx.cmd wrangler dev --local --ip 127.0.0.1 --port 8787 --local-upstream 127.0.0.1:8787 --upstream-protocol http --var LINKS_LOCAL_AUTH_ORIGIN:https://www.youngkx.cn
 ```
 
-仅当请求 hostname 为 localhost、127.0.0.1 或 [::1]，且没有本地 LINKS_ADMIN_TOKEN 时，才会将用户输入的 Bearer token 发往固定 HTTPS `www.youngkx.cn/api/links/admin` 做只读验证。它不会写入生产文件、不会跟随重定向，不保存或记录 token，不回传远端正文，5 秒超时；错误 token 返回 `401`，远端故障返回 `502`。此方式必须显式使用 `--local-upstream localhost`：省略时 Wrangler 会根据 routes 第一项采用 youngkx.cn，导致 Worker 重定向到线上；设为 www.youngkx.cn 又会使严格本机检测拒绝启用验证桥。配置本地 secret 后优先使用本地 secret，不再向线上验证；任意其他 origin、生产或伪装为 localhost 的域名均不能使用此桥。当前演示预览使用上一段的直接管理方式，无需启用这个桥。
+本地验证桥只接受 `localhost`、`127.0.0.1` 或 `[::1]`。通过上面的命令启动后，在浏览器打开 `http://127.0.0.1:8787/`，使请求源与 Wrangler 的显式上游设置一致。配置了本地管理口令时优先在本机校验。缺少本地口令时，Worker 通过固定的 HTTPS 地址 `www.youngkx.cn/api/links/admin` 只读验证 Bearer token，且只接受该地址直接返回的状态。验证在 5 秒后超时，错误口令返回 `401`，远端故障返回 `502`。
 
 正式部署前需要确认 Cloudflare 账户已启用 R2，并创建或确认 `youngkx-files` bucket 存在；未启用 R2 的账户会返回 Cloudflare 错误 `10042`，需要先在控制台启用。`LINKS` 继续绑定现有 `youngkxblog-links` KV，已有 `LINKS_ADMIN_TOKEN` 不需要重新设值。本地预览文件不会随代码部署自动复制到线上 R2。R2 用法依据 [Cloudflare Workers API 文档](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)。
 
